@@ -170,10 +170,12 @@ var MapHandler = /** @class */ (function () {
         return this.rotationMode;
     };
     MapHandler.prototype.updatePosition = function (pos) {
-        var _a;
+        var _a, _b;
         if (test_data_1.ENABLE_LOGS)
             console.info('updatePosition');
-        this.mapState.next(__assign(__assign({}, this.mapState.value), { currentPos: { lat: pos.coords.latitude, lng: pos.coords.longitude }, bearing: (_a = pos.coords.heading) !== null && _a !== void 0 ? _a : undefined }));
+        var state = this.mapState.value;
+        var currentPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        this.mapState.next(__assign(__assign({}, state), { currentPos: currentPos, origin: (_a = state.origin) !== null && _a !== void 0 ? _a : (state.dest ? currentPos : undefined), bearing: (_b = pos.coords.heading) !== null && _b !== void 0 ? _b : undefined }));
     };
     MapHandler.prototype.selectRoute = function (destination) {
         if (test_data_1.ENABLE_LOGS)
