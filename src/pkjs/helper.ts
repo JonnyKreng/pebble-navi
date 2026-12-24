@@ -4,7 +4,6 @@ import { ENABLE_LOGS, TEST_DESTINATIONS } from './test-data';
 const DESTINATIONS_KEY = 'destinations';
 const UNITS_KEY = 'units';
 const SETTINGS_KEY = 'nav_settings';
-const TELEMETRY_KEY = 'telemetry_enabled';
 const EXPERIMENTAL_KEY = 'experimental_enabled';
 const BRIGHTNESS_KEY = 'brightness_value';
 const SHOW_DESTINATION_HINT_KEY = 'show_destination_hint';
@@ -39,14 +38,6 @@ export function loadUnits(): string {
 
 export function saveUnits(units: string): void {
   localStorage.setItem(UNITS_KEY, units);
-}
-
-export function loadTelemetryEnabled(): boolean {
-  return localStorage.getItem(TELEMETRY_KEY) === 'true';
-}
-
-export function saveTelemetryEnabled(enabled: boolean): void {
-  localStorage.setItem(TELEMETRY_KEY, enabled ? 'true' : 'false');
 }
 
 export function loadExperimentalEnabled(): boolean {
@@ -98,7 +89,7 @@ export function loadMinimumUpdateTime(): number {
       return parsed;
     }
   }
-  return 0;
+  return 10;
 }
 
 export function saveMinimumUpdateTime(time: number): void {
@@ -278,7 +269,7 @@ const charMap: Record<string, string> = {
 };
 
 function IsAscii(c: string): boolean {
-  return c.length === 1 && c >= " c >= ' " && c <= '~';
+  return c.length === 1 && c >= ' ' && c <= '~';
 }
 
 export function asciiNormalize(s: string): string {

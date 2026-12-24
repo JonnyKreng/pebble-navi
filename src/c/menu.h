@@ -9,6 +9,7 @@ typedef enum {
     MODE_ABOUT,
     MODE_DICTATE_LIST,
     MODE_DICTATE_WAITING,
+    MODE_STATUS,
 } MenuMode;
 
 typedef enum {

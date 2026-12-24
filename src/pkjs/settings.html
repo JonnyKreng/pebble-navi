@@ -408,23 +408,6 @@
           <input type="radio" name="units" value="imperial" __UNITS_IMPERIAL_CHECKED__ /> mi / ft
         </label>
       </div>
-      <div class="section-title">Telemetry</div>
-      <label
-        style="
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 8px;
-          background: #2a2a2a;
-          border-radius: 6px;
-          cursor: pointer;
-          margin: 8px 0;
-        "
-      >
-        <input type="checkbox" id="telemetry" __TELEMETRY_CHECKED__ /> Send anonymous usage data
-        (logs, errors) to improve the app, no coordinates, destination, names or unique identifier are
-        send (needs restart)
-      </label>
       <div class="section-title">Experimental</div>
       <label
         style="
@@ -443,8 +426,7 @@
         <div class="notice">
           This option tries to maximize the size of the messages sent to the watch, improving map
           update speed, but the behavior can lead to the app not updating at all. Sadly the emulator
-          and real hardware behave differently. Please try this option and enable telemetry so I can
-          make sure it works on every Pebble watch, not just my Time 2.
+          and real hardware behave differently.
         </div>
       </label>
       <div class="section-title">For Black and White models: Brightness (0-100)</div>
@@ -668,7 +650,6 @@
 
       function saveAndClose() {
           var u = document.querySelector('input[name="units"]:checked');
-          var t = document.getElementById("telemetry").checked;
           var e = document.getElementById("experimental").checked;
           var b = parseInt(document.getElementById("brightness").value, 10);
           var sdh = document.getElementById("show-dest-hint").checked;
@@ -679,7 +660,6 @@
           var payload = {
               destinations: dests,
               units: u ? u.value : "metric",
-              telemetry_enabled: t,
               experimental_enabled: e,
               brightness: isNaN(b) ? 40 : b,
               show_destination_hint: sdh,

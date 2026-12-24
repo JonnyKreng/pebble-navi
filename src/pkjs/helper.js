@@ -4,8 +4,6 @@ exports.loadSettings = loadSettings;
 exports.saveSettings = saveSettings;
 exports.loadUnits = loadUnits;
 exports.saveUnits = saveUnits;
-exports.loadTelemetryEnabled = loadTelemetryEnabled;
-exports.saveTelemetryEnabled = saveTelemetryEnabled;
 exports.loadExperimentalEnabled = loadExperimentalEnabled;
 exports.saveExperimentalEnabled = saveExperimentalEnabled;
 exports.loadBrightness = loadBrightness;
@@ -31,7 +29,6 @@ var test_data_1 = require("./test-data");
 var DESTINATIONS_KEY = 'destinations';
 var UNITS_KEY = 'units';
 var SETTINGS_KEY = 'nav_settings';
-var TELEMETRY_KEY = 'telemetry_enabled';
 var EXPERIMENTAL_KEY = 'experimental_enabled';
 var BRIGHTNESS_KEY = 'brightness_value';
 var SHOW_DESTINATION_HINT_KEY = 'show_destination_hint';
@@ -57,12 +54,6 @@ function loadUnits() {
 }
 function saveUnits(units) {
     localStorage.setItem(UNITS_KEY, units);
-}
-function loadTelemetryEnabled() {
-    return localStorage.getItem(TELEMETRY_KEY) === 'true';
-}
-function saveTelemetryEnabled(enabled) {
-    localStorage.setItem(TELEMETRY_KEY, enabled ? 'true' : 'false');
 }
 function loadExperimentalEnabled() {
     return localStorage.getItem(EXPERIMENTAL_KEY) === 'true';
@@ -105,7 +96,7 @@ function loadMinimumUpdateTime() {
             return parsed;
         }
     }
-    return 0;
+    return 10;
 }
 function saveMinimumUpdateTime(time) {
     localStorage.setItem(MINIMUM_UPDATE_TIME_KEY, String(time));
@@ -283,7 +274,7 @@ var charMap = {
     Œ: 'OE',
 };
 function IsAscii(c) {
-    return c.length === 1 && c >= " c >= ' " && c <= '~';
+    return c.length === 1 && c >= ' ' && c <= '~';
 }
 function asciiNormalize(s) {
     var out = '';

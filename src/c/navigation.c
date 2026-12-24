@@ -20,7 +20,8 @@ static Layer* s_map_layer;
 static GBitmap* s_bitmap;
 static uint8_t* s_bitmap_data;
 static char s_time_text[6];
-static int s_chunks_received = 0;
+static uint32_t s_stream_id = 0;
+static int s_expected_chunk = 0;
 static int s_decompressed_offset = 0;
 static int s_hxl_state = 0;
 static int s_hxl_run_count = 0;
@@ -412,60 +413,56 @@ bool navigation_handle_message(DictionaryIterator* iter)
     Tuple* idx = dict_find(iter, MESSAGE_KEY_IMAGE_CHUNK_INDEX);
     Tuple* total = dict_find(iter, MESSAGE_KEY_IMAGE_CHUNKS_TOTAL);
     Tuple* data = dict_find(iter, MESSAGE_KEY_IMAGE_CHUNK_DATA);
+    Tuple* stream_t = dict_find(iter, MESSAGE_KEY_IMAGE_STREAM_ID);
 
-    if (idx && total && data)
+    if (!idx || !total || !data) return false;
+    if (total->value->uint32 == 0 || idx->value->uint32 >= total->value->uint32) return true;
+
+    if (idx->value->uint32 == 0)
     {
-        if (idx->value->uint32 == 0)
-        {
-            s_chunks_received = 0;
-            s_decompressed_offset = 0;
-            s_hxl_state = 0;
-            s_hxl_run_count = 0;
-            s_hxl_run_val = 0;
-            s_hxl_xl_len_lo = 0;
-            s_hxl_pending_count = 0;
-            s_lzss_state = 0;
-            s_algo = (data->length > 0) ? data->value->data[0] : 0;
-        }
-
-        if (!s_bitmap_data)
-        {
-            APP_LOG(APP_LOG_LEVEL_ERROR, "Bitmap data buffer not allocated");
-            return true;
-        }
-#ifdef DEBUG_PNG
-        int chunk_index = idx->value->uint32;
-        APP_LOG(APP_LOG_LEVEL_INFO, "Chunk %d/%lu (%d bytes)", chunk_index, total->value->uint32, data->length);
-#endif
-
-        const uint8_t* chunk_data = data->value->data + (idx->value->uint32 == 0 ? 1 : 0);
-        int chunk_len = data->length - (idx->value->uint32 == 0 ? 1 : 0);
-        int decoded;
-        if (s_algo == 0) {
-            decoded = hxl_decode_chunk(chunk_data, chunk_len,
-                                       &s_bitmap_data[s_decompressed_offset],
-                                       s_bitmap_data_size - s_decompressed_offset);
-        } else {
-            decoded = lzss_decode_chunk(chunk_data, chunk_len,
-                                        &s_bitmap_data[s_decompressed_offset],
-                                        s_bitmap_data_size - s_decompressed_offset);
-        }
-        s_decompressed_offset += decoded;
-        s_chunks_received++;
-
-        if (s_chunks_received >= (int)total->value->uint32)
-        {
-#ifdef DEBUG_PNG
-            APP_LOG(APP_LOG_LEVEL_INFO, "All %d chunks received, updating bitmap", s_chunks_received);
-#endif
-            apply_palette(s_bitmap);
-            layer_mark_dirty(s_map_layer);
-#ifdef DEBUG_PNG
-            APP_LOG(APP_LOG_LEVEL_INFO, "Layer marked dirty");
-#endif
-        }
-        return true;
+        if (data->length < 1) return true;
+        s_stream_id = stream_t ? stream_t->value->uint32 : 0;
+        s_decompressed_offset = 0;
+        s_hxl_state = 0;
+        s_hxl_run_count = 0;
+        s_hxl_run_val = 0;
+        s_hxl_xl_len_lo = 0;
+        s_hxl_pending_count = 0;
+        s_lzss_state = 0;
+        s_algo = data->value->data[0];
+    }
+    else
+    {
+        if (stream_t && stream_t->value->uint32 != s_stream_id) return true;
+        if ((int)idx->value->uint32 != s_expected_chunk) return true;
     }
 
-    return false;
+    if (!s_bitmap_data)
+    {
+        APP_LOG(APP_LOG_LEVEL_ERROR, "Bitmap data buffer not allocated");
+        return true;
+    }
+    if (s_decompressed_offset >= s_bitmap_data_size) return true;
+
+    const uint8_t* chunk_data = data->value->data + (idx->value->uint32 == 0 ? 1 : 0);
+    int chunk_len = data->length - (idx->value->uint32 == 0 ? 1 : 0);
+    int decoded;
+    if (s_algo == 0) {
+        decoded = hxl_decode_chunk(chunk_data, chunk_len,
+                                   &s_bitmap_data[s_decompressed_offset],
+                                   s_bitmap_data_size - s_decompressed_offset);
+    } else {
+        decoded = lzss_decode_chunk(chunk_data, chunk_len,
+                                    &s_bitmap_data[s_decompressed_offset],
+                                    s_bitmap_data_size - s_decompressed_offset);
+    }
+    s_decompressed_offset += decoded;
+    s_expected_chunk = (int)idx->value->uint32 + 1;
+
+    if ((int)idx->value->uint32 == (int)total->value->uint32 - 1)
+    {
+        apply_palette(s_bitmap);
+        layer_mark_dirty(s_map_layer);
+    }
+    return true;
 }

@@ -89,6 +89,8 @@ function dictateSearch(query, mapHandler) {
                     return [4 /*yield*/, fetch(url)];
                 case 2:
                     res = _a.sent();
+                    if (!res.ok)
+                        throw new Error('Photon request failed: ' + res.status);
                     return [4 /*yield*/, res.json()];
                 case 3:
                     data = _a.sent();

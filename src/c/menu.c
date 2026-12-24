@@ -18,6 +18,7 @@ static bool s_rotation_mode;
 static char s_rotation_label[20];
 
 static int s_selected_index;
+static char s_menu_status[32];
 
 static char s_dest_names[MAX_DEST_NAMES][MAX_NAME_LEN];
 static int s_dest_names_total;
@@ -97,6 +98,17 @@ static void menu_layer_update_proc(Layer* layer, GContext* ctx)
         graphics_context_set_text_color(ctx, GColorWhite);
         GRect r = GRect(0, (bounds.size.h - 24) / 2, bounds.size.w, 24);
         graphics_draw_text(ctx, dictation_get_status_text(),
+                           fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
+                           r, GTextOverflowModeTrailingEllipsis,
+                           GTextAlignmentCenter, NULL);
+        return;
+    }
+
+    if (s_mode == MODE_STATUS)
+    {
+        graphics_context_set_text_color(ctx, GColorWhite);
+        GRect r = GRect(0, (bounds.size.h - 24) / 2, bounds.size.w, 24);
+        graphics_draw_text(ctx, s_menu_status,
                            fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
                            r, GTextOverflowModeTrailingEllipsis,
                            GTextAlignmentCenter, NULL);
@@ -290,6 +302,16 @@ static void dictation_event_cb(DictationEvent event, const char* status_text)
             s_dest_scroll_offset = 0;
             break;
         case DictationEventFailed:
+            if (status_text && status_text[0])
+            {
+                s_mode = MODE_DICTATE_WAITING;
+            }
+            else
+            {
+                s_mode = MODE_DEST_LIST;
+                s_selected_index = 0;
+            }
+            break;
         case DictationEventCancelled:
             s_mode = MODE_DEST_LIST;
             s_selected_index = 0;
@@ -419,6 +441,7 @@ bool menu_handle_up(void)
 bool menu_handle_down(void)
 {
     if (s_mode == MODE_MAP) return false;
+    if (s_mode == MODE_STATUS) return true;
 
     int max_index;
     if (s_mode == MODE_MAIN_MENU)
@@ -450,9 +473,17 @@ bool menu_handle_select(void)
 {
     if (s_mode == MODE_MAP) return false;
 
+    if (s_mode == MODE_STATUS)
+    {
+        s_mode = MODE_MAIN_MENU;
+        s_selected_index = 0;
+        layer_mark_dirty(s_menu_layer);
+        return true;
+    }
+
     if (s_mode == MODE_MAIN_MENU)
     {
-        static const int slot_noroute[5] = {0, 2, 3, 4, 5};
+        static const int slot_noroute[6] = {0, 2, 3, 4, 5, 6};
         int slot = s_has_route ? s_selected_index : slot_noroute[s_selected_index];
 
             switch (slot)
@@ -530,7 +561,7 @@ bool menu_handle_back(void)
 {
     if (s_mode == MODE_MAP) return false;
 
-    if (s_mode == MODE_DEST_LIST || s_mode == MODE_ABOUT)
+    if (s_mode == MODE_STATUS || s_mode == MODE_DEST_LIST || s_mode == MODE_ABOUT)
     {
         s_mode = MODE_MAIN_MENU;
         s_selected_index = 0;
@@ -562,7 +593,8 @@ bool menu_handle_message(DictionaryIterator* iter)
         if (s_dest_names_total == 0)
         {
             s_collecting_dests = false;
-            s_mode = MODE_DEST_LIST;
+            s_mode = MODE_STATUS;
+            snprintf(s_menu_status, sizeof(s_menu_status), "No destinations");
             s_selected_index = 0;
             s_dest_scroll_offset = 0;
             layer_mark_dirty(s_menu_layer);

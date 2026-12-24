@@ -1,7 +1,6 @@
 import { interval, Subject } from 'rxjs';
-import { isTelemetryEnabled } from './telemetry';
 
-export const ENABLE_LOGS = isTelemetryEnabled();
+export const ENABLE_LOGS = false;
 export const DO_TESTING: boolean = false;
 export const DO_MOVEMENT_TESTING: boolean = false;
 

@@ -20,6 +20,8 @@ export interface RouteResult {
   distance: number;
   duration: number;
   steps: RouteStep[];
+  /** Cumulative distance along `coordinates`, precomputed once per route. */
+  cumDists?: number[];
 }
 
 const EARTH_RADIUS_M = 6_371_000;
@@ -89,36 +91,29 @@ function cumulativeDistances(coords: [number, number][]): number[] {
 export function routeProgress(
   coords: [number, number][],
   pos: { lat: number; lng: number },
+  cumDists?: number[],
 ): { segIdx: number; frac: number; cumDist: number } {
   let segIdx = 0;
   let best = Infinity;
   let bestT = 0;
+  let segLen = 0;
   for (let i = 0; i < coords.length - 1; i++) {
     const [lng1, lat1] = coords[i];
     const [lng2, lat2] = coords[i + 1];
     const cp = closestPointOnSegment(pos.lat, pos.lng, lat1, lng1, lat2, lng2);
     const d = haversine(pos.lat, pos.lng, cp.lat, cp.lng);
-    const segLen = haversine(lat1, lng1, lat2, lng2);
-    const t = segLen > 0 ? haversine(lat1, lng1, cp.lat, cp.lng) / segLen : 0;
     if (d < best) {
       best = d;
       segIdx = i;
-      bestT = t;
+      segLen = haversine(lat1, lng1, lat2, lng2);
+      bestT = segLen > 0 ? haversine(lat1, lng1, cp.lat, cp.lng) / segLen : 0;
     }
   }
-  const cumDists = cumulativeDistances(coords);
+  const dists = cumDists ?? cumulativeDistances(coords);
   return {
     segIdx,
     frac: bestT,
-    cumDist:
-      cumDists[segIdx] +
-      bestT *
-        haversine(
-          coords[segIdx][1],
-          coords[segIdx][0],
-          coords[segIdx + 1][1],
-          coords[segIdx + 1][0],
-        ),
+    cumDist: dists[segIdx] + bestT * segLen,
   };
 }
 
@@ -130,14 +125,17 @@ export function findNextStep(
   if (!steps?.length) return null;
 
   const coords = route.coordinates;
-  const cu = routeProgress(coords, pos);
-  const cumDists = cumulativeDistances(coords);
+  const cumDists = route.cumDists ?? cumulativeDistances(coords);
+  const cu = routeProgress(coords, pos, cumDists);
 
+  // Steps are in route order, so each search can start from the previous
+  // step's segment instead of rescanning the whole route.
   const stepCumDists: number[] = [];
+  let searchFrom = 0;
   for (const step of steps) {
     let best = Infinity;
-    let idx = 0;
-    for (let i = 0; i < coords.length - 1; i++) {
+    let idx = searchFrom;
+    for (let i = searchFrom; i < coords.length - 1; i++) {
       const [lng1, lat1] = coords[i];
       const [lng2, lat2] = coords[i + 1];
       const cp = closestPointOnSegment(
@@ -154,6 +152,7 @@ export function findNextStep(
         idx = i;
       }
     }
+    searchFrom = idx;
     stepCumDists.push(cumDists[idx]);
   }
 
@@ -195,11 +194,13 @@ export async function fetchRoute(
         });
       }
     }
+    const coordinates = r.geometry.coordinates as [number, number][];
     return {
-      coordinates: r.geometry.coordinates as [number, number][],
+      coordinates,
       distance: r.distance as number,
       duration: r.duration as number,
       steps,
+      cumDists: cumulativeDistances(coordinates),
     };
   } catch {
     return null;

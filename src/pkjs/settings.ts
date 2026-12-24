@@ -4,8 +4,6 @@ import {
   loadUnits,
   saveDestinations,
   saveUnits,
-  loadTelemetryEnabled,
-  saveTelemetryEnabled,
   loadExperimentalEnabled,
   saveExperimentalEnabled,
   loadSettings,
@@ -27,7 +25,6 @@ import { SETTINGS_HTML } from './settings-template';
 export function buildSettings(userLat?: number, userLng?: number): string {
   const destinations = loadDestinations();
   const units = loadUnits();
-  const telemetry = loadTelemetryEnabled();
   const experimental = loadExperimentalEnabled();
   const brightness = loadBrightness();
   const showDestHint = loadShowDestinationHint();
@@ -40,7 +37,6 @@ export function buildSettings(userLat?: number, userLng?: number): string {
   html = html.replace('__DESTINATIONS__', JSON.stringify(destinations));
   html = html.replace('__UNITS_METRIC_CHECKED__', units === 'metric' ? ' checked' : '');
   html = html.replace('__UNITS_IMPERIAL_CHECKED__', units === 'imperial' ? ' checked' : '');
-  html = html.replace('__TELEMETRY_CHECKED__', telemetry ? ' checked' : '');
   html = html.replace('__EXPERIMENTAL_CHECKED__', experimental ? ' checked' : '');
   html = html.replace(/__BRIGHTNESS_VALUE__/g, String(brightness));
   html = html.replace('__SHOW_DEST_HINT_CHECKED__', showDestHint ? ' checked' : '');
@@ -65,9 +61,6 @@ export function saveSettings(response: string): Destination[] {
     }
     if (data.units) {
       saveUnits(data.units);
-    }
-    if (data.telemetry_enabled !== undefined) {
-      saveTelemetryEnabled(data.telemetry_enabled);
     }
     if (data.experimental_enabled !== undefined) {
       saveExperimentalEnabled(data.experimental_enabled);

@@ -35,8 +35,9 @@ var MapHandler = /** @class */ (function () {
         var _this = this;
         this.chunk_size = DEFAULT_CHUNK;
         this.existingRoute = undefined;
-        this.sending = false;
         this.rendering = false;
+        this.pendingState = null;
+        this.bitmapStreamId = 0;
         this.lastRecalc = 0;
         this.lastRenderTime = 0;
         this.lastRenderedState = null;
@@ -106,7 +107,15 @@ var MapHandler = /** @class */ (function () {
                 }
             }
             return true;
-        }), (0, rxjs_1.filter)(function () { return !_this.rendering; }), (0, rxjs_1.tap)(function () { return (_this.rendering = true); }), (0, rxjs_1.tap)(function (state) {
+        }), (0, rxjs_1.filter)(function (state) {
+            if (_this.rendering) {
+                // Coalesce: remember the latest state and render it when the
+                // current render finishes, instead of dropping the update.
+                _this.pendingState = state;
+                return false;
+            }
+            return true;
+        }), (0, rxjs_1.tap)(function () { return (_this.rendering = true); }), (0, rxjs_1.tap)(function (state) {
             if (_this.existingRoute !== undefined &&
                 state.currentPos !== undefined &&
                 state.dest !== undefined) {
@@ -133,9 +142,16 @@ var MapHandler = /** @class */ (function () {
             _this.lastRenderTime = Date.now();
             _this.lastRenderedState = state;
             _this.onMapRendered(output, state.currentPos);
+        }), (0, rxjs_1.tap)(function () {
+            if (_this.pendingState) {
+                var pending = _this.pendingState;
+                _this.pendingState = null;
+                _this.mapState.next(pending);
+            }
         }), (0, rxjs_1.catchError)(function (err) {
             console.error('Map pipeline error:', err);
             _this.rendering = false;
+            _this.pendingState = null;
             return rxjs_1.EMPTY;
         }))
             .subscribe();
@@ -239,10 +255,9 @@ var MapHandler = /** @class */ (function () {
     };
     MapHandler.prototype.sendBitmapToWatch = function (pixels) {
         var _this = this;
-        if (this.sending) {
-            return;
-        }
-        this.sending = true;
+        // A new stream supersedes any in-flight one; the old chain's ack and
+        // retry callbacks check the id and abandon themselves.
+        var streamId = ++this.bitmapStreamId;
         var chunkSize = this.chunk_size;
         var compressed;
         try {
@@ -254,7 +269,6 @@ var MapHandler = /** @class */ (function () {
         }
         catch (e) {
             console.error('Compression failed:', e);
-            this.sending = false;
             return;
         }
         var totalChunks = Math.ceil(compressed.length / chunkSize);
@@ -270,8 +284,9 @@ var MapHandler = /** @class */ (function () {
             console.time('sendBitmap');
         var sendChunk = function (index, retries) {
             if (retries === void 0) { retries = MAX_RETRIES; }
+            if (streamId !== _this.bitmapStreamId)
+                return;
             if (index >= totalChunks) {
-                _this.sending = false;
                 if (test_data_1.ENABLE_LOGS) {
                     console.timeEnd('sendBitmap');
                     console.timeEnd('pipeline');
@@ -291,7 +306,10 @@ var MapHandler = /** @class */ (function () {
                 IMAGE_CHUNK_INDEX: index,
                 IMAGE_CHUNKS_TOTAL: totalChunks,
                 IMAGE_CHUNK_DATA: bytes,
+                IMAGE_STREAM_ID: streamId,
             }, function () {
+                if (streamId !== _this.bitmapStreamId)
+                    return;
                 sendChunk(index + 1);
                 if (test_data_1.ENABLE_LOGS)
                     console.log('Chunk ' + index + ' acked');
@@ -301,11 +319,14 @@ var MapHandler = /** @class */ (function () {
                     var delay = (MAX_RETRIES - retries + 1) * 1000;
                     if (test_data_1.ENABLE_LOGS)
                         console.log('Retrying chunk ' + index + ' in ' + delay + 'ms (' + retries + ' retries left)');
-                    setTimeout(function () { return sendChunk(index, retries - 1); }, delay);
+                    setTimeout(function () {
+                        if (streamId !== _this.bitmapStreamId)
+                            return;
+                        sendChunk(index, retries - 1);
+                    }, delay);
                 }
                 else {
                     console.error('Giving up on chunk ' + index + ' after ' + MAX_RETRIES + ' retries');
-                    _this.sending = false;
                 }
             });
         };
@@ -315,7 +336,11 @@ var MapHandler = /** @class */ (function () {
         var dict = {};
         var units = (0, helper_1.loadUnits)();
         if (!output.route) {
-            if ((0, helper_1.loadShowDestinationHint)()) {
+            if (output.routeError) {
+                dict.NAV_INFO_LINE1 = 'Routing failed';
+                dict.NAV_INFO_LINE2 = 'Check connection';
+            }
+            else if ((0, helper_1.loadShowDestinationHint)()) {
                 dict.NAV_INFO_LINE1 = 'Select Destination';
                 dict.NAV_INFO_LINE2 = 'Add Destination in Pebble-App';
             }

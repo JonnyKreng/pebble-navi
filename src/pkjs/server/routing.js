@@ -98,47 +98,49 @@ function cumulativeDistances(coords) {
     }
     return dists;
 }
-function routeProgress(coords, pos) {
+function routeProgress(coords, pos, cumDists) {
     var segIdx = 0;
     var best = Infinity;
     var bestT = 0;
+    var segLen = 0;
     for (var i = 0; i < coords.length - 1; i++) {
         var _a = coords[i], lng1 = _a[0], lat1 = _a[1];
         var _b = coords[i + 1], lng2 = _b[0], lat2 = _b[1];
         var cp = closestPointOnSegment(pos.lat, pos.lng, lat1, lng1, lat2, lng2);
         var d = haversine(pos.lat, pos.lng, cp.lat, cp.lng);
-        var segLen = haversine(lat1, lng1, lat2, lng2);
-        var t = segLen > 0 ? haversine(lat1, lng1, cp.lat, cp.lng) / segLen : 0;
         if (d < best) {
             best = d;
             segIdx = i;
-            bestT = t;
+            segLen = haversine(lat1, lng1, lat2, lng2);
+            bestT = segLen > 0 ? haversine(lat1, lng1, cp.lat, cp.lng) / segLen : 0;
         }
     }
-    var cumDists = cumulativeDistances(coords);
+    var dists = cumDists !== null && cumDists !== void 0 ? cumDists : cumulativeDistances(coords);
     return {
         segIdx: segIdx,
         frac: bestT,
-        cumDist: cumDists[segIdx] +
-            bestT *
-                haversine(coords[segIdx][1], coords[segIdx][0], coords[segIdx + 1][1], coords[segIdx + 1][0]),
+        cumDist: dists[segIdx] + bestT * segLen,
     };
 }
 function findNextStep(route, pos) {
+    var _a;
     var steps = route.steps;
     if (!(steps === null || steps === void 0 ? void 0 : steps.length))
         return null;
     var coords = route.coordinates;
-    var cu = routeProgress(coords, pos);
-    var cumDists = cumulativeDistances(coords);
+    var cumDists = (_a = route.cumDists) !== null && _a !== void 0 ? _a : cumulativeDistances(coords);
+    var cu = routeProgress(coords, pos, cumDists);
+    // Steps are in route order, so each search can start from the previous
+    // step's segment instead of rescanning the whole route.
     var stepCumDists = [];
+    var searchFrom = 0;
     for (var _i = 0, steps_1 = steps; _i < steps_1.length; _i++) {
         var step = steps_1[_i];
         var best = Infinity;
-        var idx = 0;
-        for (var i = 0; i < coords.length - 1; i++) {
-            var _a = coords[i], lng1 = _a[0], lat1 = _a[1];
-            var _b = coords[i + 1], lng2 = _b[0], lat2 = _b[1];
+        var idx = searchFrom;
+        for (var i = searchFrom; i < coords.length - 1; i++) {
+            var _b = coords[i], lng1 = _b[0], lat1 = _b[1];
+            var _c = coords[i + 1], lng2 = _c[0], lat2 = _c[1];
             var cp = closestPointOnSegment(step.location.lat, step.location.lng, lat1, lng1, lat2, lng2);
             var d = haversine(step.location.lat, step.location.lng, cp.lat, cp.lng);
             if (d < best) {
@@ -146,6 +148,7 @@ function findNextStep(route, pos) {
                 idx = i;
             }
         }
+        searchFrom = idx;
         stepCumDists.push(cumDists[idx]);
     }
     for (var i = 0; i < steps.length; i++) {
@@ -157,7 +160,7 @@ function findNextStep(route, pos) {
 }
 function fetchRoute(from, to, profile) {
     return __awaiter(this, void 0, void 0, function () {
-        var srv, url, res, data, r, steps, _i, _a, s, _b;
+        var srv, url, res, data, r, steps, _i, _a, s, coordinates, _b;
         var _c, _d, _e, _f;
         return __generator(this, function (_g) {
             switch (_g.label) {
@@ -195,11 +198,13 @@ function fetchRoute(from, to, profile) {
                             });
                         }
                     }
+                    coordinates = r.geometry.coordinates;
                     return [2 /*return*/, {
-                            coordinates: r.geometry.coordinates,
+                            coordinates: coordinates,
                             distance: r.distance,
                             duration: r.duration,
                             steps: steps,
+                            cumDists: cumulativeDistances(coordinates),
                         }];
                 case 4:
                     _b = _g.sent();

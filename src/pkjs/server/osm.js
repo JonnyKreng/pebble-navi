@@ -39,9 +39,12 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.TILE_SIZE = void 0;
 exports.worldPixel = worldPixel;
 exports.getTile = getTile;
+var tile_cache_1 = require("./tile-cache");
 exports.TILE_SIZE = 256;
 var TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 var UA = 'pebble-map-renderer/1.0';
+// De-duplicate identical tile requests across concurrent renders.
+var inflight = new Map();
 function worldPixel(lat, lng, zoom) {
     var n = Math.pow(2, zoom);
     var x = (lng + 180) / 360;
@@ -52,28 +55,53 @@ function worldPixel(lat, lng, zoom) {
 }
 function getTile(z, x, y) {
     return __awaiter(this, void 0, void 0, function () {
-        var url, res, _a, _b;
-        return __generator(this, function (_c) {
-            switch (_c.label) {
+        var cached, inflightKey, pending, promise, result;
+        var _this = this;
+        return __generator(this, function (_a) {
+            switch (_a.label) {
                 case 0:
-                    url = TILE_URL.replace('{z}', String(z))
-                        .replace('{x}', String(x))
-                        .replace('{y}', String(y));
-                    _c.label = 1;
+                    cached = (0, tile_cache_1.getCachedTile)(z, x, y);
+                    if (cached)
+                        return [2 /*return*/, cached];
+                    inflightKey = "".concat(z, "/").concat(x, "/").concat(y);
+                    pending = inflight.get(inflightKey);
+                    if (pending)
+                        return [2 /*return*/, pending];
+                    promise = (function () { return __awaiter(_this, void 0, void 0, function () {
+                        var url, res, bytes, _a, _b;
+                        return __generator(this, function (_c) {
+                            switch (_c.label) {
+                                case 0:
+                                    url = TILE_URL.replace('{z}', String(z))
+                                        .replace('{x}', String(x))
+                                        .replace('{y}', String(y));
+                                    _c.label = 1;
+                                case 1:
+                                    _c.trys.push([1, 4, , 5]);
+                                    return [4 /*yield*/, fetch(url, { headers: { 'User-Agent': UA } })];
+                                case 2:
+                                    res = _c.sent();
+                                    if (!res.ok)
+                                        return [2 /*return*/, null];
+                                    _a = Uint8Array.bind;
+                                    return [4 /*yield*/, res.arrayBuffer()];
+                                case 3:
+                                    bytes = new (_a.apply(Uint8Array, [void 0, _c.sent()]))();
+                                    (0, tile_cache_1.setCachedTile)(z, x, y, bytes);
+                                    return [2 /*return*/, bytes];
+                                case 4:
+                                    _b = _c.sent();
+                                    return [2 /*return*/, null];
+                                case 5: return [2 /*return*/];
+                            }
+                        });
+                    }); })();
+                    inflight.set(inflightKey, promise);
+                    return [4 /*yield*/, promise];
                 case 1:
-                    _c.trys.push([1, 4, , 5]);
-                    return [4 /*yield*/, fetch(url, { headers: { 'User-Agent': UA } })];
-                case 2:
-                    res = _c.sent();
-                    if (!res.ok)
-                        return [2 /*return*/, null];
-                    _a = Uint8Array.bind;
-                    return [4 /*yield*/, res.arrayBuffer()];
-                case 3: return [2 /*return*/, new (_a.apply(Uint8Array, [void 0, _c.sent()]))()];
-                case 4:
-                    _b = _c.sent();
-                    return [2 /*return*/, null];
-                case 5: return [2 /*return*/];
+                    result = _a.sent();
+                    inflight.delete(inflightKey);
+                    return [2 /*return*/, result];
             }
         });
     });
