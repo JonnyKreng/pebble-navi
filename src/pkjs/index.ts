@@ -6,9 +6,7 @@ import { sendDestinationsToWatch } from './destionations';
 import { dictateSearch, dictationResults } from './dictation';
 import { MapHandler } from './map-handler';
 import { DO_MOVEMENT_TESTING, ENABLE_LOGS, testAutoMove, testOverride } from './test-data';
-import { initTelemetry, flushTelemetry, setWatchInfo } from './telemetry';
 
-initTelemetry();
 console.log('JS App Started');
 
 export interface Destination {
@@ -138,7 +136,6 @@ fromEvent(Pebble, 'webviewclosed').subscribe((e) => {
         (err) => console.error('SHOW_DICTATION send failed: ' + err.error),
       );
     }
-    flushTelemetry();
   } catch (e) {
     console.error(e);
   }
@@ -159,7 +156,6 @@ fromEvent(Pebble, 'ready')
   .subscribe(() => {
     try {
       console.log('PebbleKit JS ready! Setting up new session.');
-      setWatchInfo(Pebble.getActiveWatchInfo());
 
       mapHandler = new MapHandler(destroyApp);
 
@@ -189,8 +185,11 @@ fromEvent(Pebble, 'ready')
         },
         console.error,
         {
-          enableHighAccuracy: true,
-          maximumAge: 5000,
+          // High accuracy only for driving; walking/cycling use the
+          // platform's cheaper fix so the watch drains less battery.
+          enableHighAccuracy: mapHandler.getRouteMode() === 2,
+          maximumAge: 10000,
+          timeout: 5000,
         },
       );
 

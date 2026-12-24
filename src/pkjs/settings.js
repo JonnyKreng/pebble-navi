@@ -7,7 +7,6 @@ var settings_template_1 = require("./settings-template");
 function buildSettings(userLat, userLng) {
     var destinations = (0, helper_1.loadDestinations)();
     var units = (0, helper_1.loadUnits)();
-    var telemetry = (0, helper_1.loadTelemetryEnabled)();
     var experimental = (0, helper_1.loadExperimentalEnabled)();
     var brightness = (0, helper_1.loadBrightness)();
     var showDestHint = (0, helper_1.loadShowDestinationHint)();
@@ -19,7 +18,6 @@ function buildSettings(userLat, userLng) {
     html = html.replace('__DESTINATIONS__', JSON.stringify(destinations));
     html = html.replace('__UNITS_METRIC_CHECKED__', units === 'metric' ? ' checked' : '');
     html = html.replace('__UNITS_IMPERIAL_CHECKED__', units === 'imperial' ? ' checked' : '');
-    html = html.replace('__TELEMETRY_CHECKED__', telemetry ? ' checked' : '');
     html = html.replace('__EXPERIMENTAL_CHECKED__', experimental ? ' checked' : '');
     html = html.replace(/__BRIGHTNESS_VALUE__/g, String(brightness));
     html = html.replace('__SHOW_DEST_HINT_CHECKED__', showDestHint ? ' checked' : '');
@@ -43,9 +41,6 @@ function saveSettings(response) {
         }
         if (data.units) {
             (0, helper_1.saveUnits)(data.units);
-        }
-        if (data.telemetry_enabled !== undefined) {
-            (0, helper_1.saveTelemetryEnabled)(data.telemetry_enabled);
         }
         if (data.experimental_enabled !== undefined) {
             (0, helper_1.saveExperimentalEnabled)(data.experimental_enabled);

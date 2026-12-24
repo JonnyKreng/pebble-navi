@@ -2,6 +2,7 @@
 #include "dictation.h"
 
 static DictationCallback s_callback;
+static char s_status_text[32];
 
 #ifdef PBL_MICROPHONE
 
@@ -12,7 +13,6 @@ static char s_dists[MAX_DICTATE_RESULTS][MAX_DICTATE_DIST_LEN];
 static int s_total;
 static int s_received;
 static bool s_active;
-static char s_status_text[32];
 
 static void destroy_session(void)
 {
@@ -133,6 +133,8 @@ bool dictation_start(void)
         return false;
     }
 #else
+    snprintf(s_status_text, sizeof(s_status_text), "Dictation unavailable");
+    if (s_callback) s_callback(DictationEventFailed, s_status_text);
     return false;
 #endif
 }
@@ -157,6 +159,11 @@ bool dictation_handle_message(DictionaryIterator* iter)
         {
             s_names[i][0] = '\0';
             s_dists[i][0] = '\0';
+        }
+        if (s_total == 0)
+        {
+            snprintf(s_status_text, sizeof(s_status_text), "No results found");
+            if (s_callback) s_callback(DictationEventFailed, s_status_text);
         }
         return true;
     }
@@ -219,9 +226,5 @@ const char* dictation_get_dist(int index)
 
 const char* dictation_get_status_text(void)
 {
-#ifdef PBL_MICROPHONE
     return s_status_text;
-#else
-    return "";
-#endif
 }

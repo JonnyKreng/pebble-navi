@@ -21,9 +21,13 @@ static uint32_t max_message_size = 2028;
 static int s_nav_info_line2_size = 0; // 0=small, 1=middle, 2=big
 
 static bool s_js_ready = false;
-static bool s_pending = false;
-static uint32_t s_pending_key;
-static unsigned int s_pending_val;
+
+#define SEND_QUEUE_MAX 8
+#define SEND_QUEUE_MAX_RETRIES 5
+typedef struct { uint32_t key; int32_t value; int retries; } SendEntry;
+static SendEntry s_send_queue[SEND_QUEUE_MAX];
+static int s_send_head = 0;
+static int s_send_count = 0;
 
 static int get_line2_height(void) {
     switch (s_nav_info_line2_size) {
@@ -34,15 +38,27 @@ static int get_line2_height(void) {
     }
 }
 
+static void try_flush_pending(void);
+
+static void send_queue_pop(void)
+{
+    s_send_head = (s_send_head + 1) % SEND_QUEUE_MAX;
+    s_send_count--;
+}
+
+static void send_retry_handler(void* data)
+{
+    try_flush_pending();
+}
+
 static void try_flush_pending(void)
 {
-    if (!s_pending) return;
+    if (s_send_count == 0) return;
     DictionaryIterator* iter;
     AppMessageResult result = app_message_outbox_begin(&iter);
     if (result != APP_MSG_OK) return;
-    dict_write_int32(iter, s_pending_key, (int)s_pending_val);
+    dict_write_int32(iter, s_send_queue[s_send_head].key, s_send_queue[s_send_head].value);
     app_message_outbox_send();
-    s_pending = false;
 }
 
 int main_get_text_layers_height(void)
@@ -117,22 +133,30 @@ static void inbox_received(DictionaryIterator* iter, void* ctx)
     Tuple* nav_line1 = dict_find(iter, MESSAGE_KEY_NAV_INFO_LINE1);
     if (nav_line1)
     {
-        free(s_route_summary_text);
         size_t len = strlen(nav_line1->value->cstring) + 1;
-        s_route_summary_text = malloc(len);
-        memcpy(s_route_summary_text, nav_line1->value->cstring, len);
-        text_layer_set_text(s_route_summary_layer, s_route_summary_text);
-        layer_set_hidden(text_layer_get_layer(s_route_summary_layer), s_route_summary_text[0] == '\0');
+        char* new_text = malloc(len);
+        if (new_text)
+        {
+            memcpy(new_text, nav_line1->value->cstring, len);
+            free(s_route_summary_text);
+            s_route_summary_text = new_text;
+            text_layer_set_text(s_route_summary_layer, s_route_summary_text);
+            layer_set_hidden(text_layer_get_layer(s_route_summary_layer), s_route_summary_text[0] == '\0');
+        }
     }
     Tuple* nav_line2 = dict_find(iter, MESSAGE_KEY_NAV_INFO_LINE2);
     if (nav_line2)
     {
-        free(s_next_step_text);
         size_t len = strlen(nav_line2->value->cstring) + 1;
-        s_next_step_text = malloc(len);
-        memcpy(s_next_step_text, nav_line2->value->cstring, len);
-        text_layer_set_text(s_next_step_layer, s_next_step_text);
-        layer_set_hidden(text_layer_get_layer(s_next_step_layer), s_next_step_text[0] == '\0');
+        char* new_text = malloc(len);
+        if (new_text)
+        {
+            memcpy(new_text, nav_line2->value->cstring, len);
+            free(s_next_step_text);
+            s_next_step_text = new_text;
+            text_layer_set_text(s_next_step_layer, s_next_step_text);
+            layer_set_hidden(text_layer_get_layer(s_next_step_layer), s_next_step_text[0] == '\0');
+        }
     }
 
     Tuple* vibrate_pattern = dict_find(iter, MESSAGE_KEY_VIBRATE_PATTERN);
@@ -176,6 +200,19 @@ static void inbox_dropped(AppMessageResult reason, void* ctx)
 static void outbox_failed(DictionaryIterator* iterator, AppMessageResult reason, void* context)
 {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Outbox send failed!");
+    if (s_send_count > 0)
+    {
+        if (s_send_queue[s_send_head].retries < SEND_QUEUE_MAX_RETRIES)
+        {
+            s_send_queue[s_send_head].retries++;
+            app_timer_register(200, send_retry_handler, NULL);
+        }
+        else
+        {
+            send_queue_pop();
+            try_flush_pending();
+        }
+    }
 }
 
 static void outbox_sent(DictionaryIterator* iterator, void* context)
@@ -183,14 +220,22 @@ static void outbox_sent(DictionaryIterator* iterator, void* context)
 #ifdef LOGGING_ENABLED
     APP_LOG(APP_LOG_LEVEL_INFO, "Outbox send success!");
 #endif
+    if (s_send_count > 0) send_queue_pop();
     try_flush_pending();
 }
 
 static void enqueue_send(uint32_t key, unsigned int value)
 {
-    s_pending = true;
-    s_pending_key = key;
-    s_pending_val = value;
+    if (s_send_count >= SEND_QUEUE_MAX)
+    {
+        APP_LOG(APP_LOG_LEVEL_ERROR, "Send queue full, dropping message %lu", key);
+        return;
+    }
+    int idx = (s_send_head + s_send_count) % SEND_QUEUE_MAX;
+    s_send_queue[idx].key = key;
+    s_send_queue[idx].value = (int32_t)value;
+    s_send_queue[idx].retries = 0;
+    s_send_count++;
     try_flush_pending();
 }
 

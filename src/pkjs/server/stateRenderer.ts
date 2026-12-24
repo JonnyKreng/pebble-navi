@@ -30,6 +30,8 @@ export interface MapState {
 export interface RenderOutput {
   pixels: Uint8Array;
   route?: RouteResult;
+  /** True when a route was requested but fetching failed. */
+  routeError?: boolean;
   nextStep?: {
     step: RouteStep;
     remainingDist: number;
@@ -44,9 +46,12 @@ export async function renderForState(
 ): Promise<RenderOutput> {
   let center = s.currentPos || s.origin;
 
-  const route =
-    existingRoute ??
-    (s.dest && s.origin ? ((await fetchRoute(s.origin, s.dest, s.mode)) ?? undefined) : undefined);
+  let routeError = false;
+  let route: RouteResult | undefined = existingRoute;
+  if (!route && s.dest && s.origin) {
+    route = (await fetchRoute(s.origin, s.dest, s.mode)) ?? undefined;
+    if (!route) routeError = true;
+  }
 
   let nextStep: { step: RouteStep; remainingDist: number } | undefined;
   if (route && s.currentPos) {
@@ -106,7 +111,7 @@ export async function renderForState(
 
   let renderRoute = route;
   if (route && s.currentPos) {
-    const prog = routeProgress(route.coordinates, s.currentPos);
+    const prog = routeProgress(route.coordinates, s.currentPos, route.cumDists);
     if (prog.segIdx >= 0) {
       const ahead = route.coordinates.slice(prog.segIdx + 1);
       ahead.unshift([s.currentPos.lng, s.currentPos.lat]);
@@ -147,6 +152,7 @@ export async function renderForState(
   return {
     pixels,
     route,
+    routeError,
     nextStep,
   };
 }

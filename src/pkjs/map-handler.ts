@@ -47,8 +47,9 @@ const ROUTE_MODE_NAMES: Record<number, string> = {
 export class MapHandler {
   private chunk_size: number = DEFAULT_CHUNK;
   private existingRoute: RouteResult | undefined = undefined;
-  private sending = false;
   private rendering = false;
+  private pendingState: PartialMapState | null = null;
+  private bitmapStreamId = 0;
   private lastRecalc = 0;
   private lastRenderTime = 0;
   private lastRenderedState: MapState | null = null;
@@ -135,7 +136,15 @@ export class MapHandler {
           }
           return true;
         }),
-        filter(() => !this.rendering),
+        filter((state) => {
+          if (this.rendering) {
+            // Coalesce: remember the latest state and render it when the
+            // current render finishes, instead of dropping the update.
+            this.pendingState = state;
+            return false;
+          }
+          return true;
+        }),
         tap(() => (this.rendering = true)),
         tap((state) => {
           if (
@@ -186,9 +195,17 @@ export class MapHandler {
           this.lastRenderedState = state;
           this.onMapRendered(output, state.currentPos);
         }),
+        tap(() => {
+          if (this.pendingState) {
+            const pending = this.pendingState;
+            this.pendingState = null;
+            this.mapState.next(pending);
+          }
+        }),
         catchError((err) => {
           console.error('Map pipeline error:', err);
           this.rendering = false;
+          this.pendingState = null;
           return EMPTY;
         }),
       )
@@ -336,10 +353,9 @@ export class MapHandler {
   }
 
   private sendBitmapToWatch(pixels: Uint8Array): void {
-    if (this.sending) {
-      return;
-    }
-    this.sending = true;
+    // A new stream supersedes any in-flight one; the old chain's ack and
+    // retry callbacks check the id and abandon themselves.
+    const streamId = ++this.bitmapStreamId;
 
     const chunkSize = this.chunk_size;
     let compressed: Uint8Array;
@@ -349,7 +365,6 @@ export class MapHandler {
       if (ENABLE_LOGS) console.timeEnd('compress');
     } catch (e) {
       console.error('Compression failed:', e);
-      this.sending = false;
       return;
     }
     const totalChunks = Math.ceil(compressed.length / chunkSize);
@@ -368,8 +383,8 @@ export class MapHandler {
     if (ENABLE_LOGS) console.time('sendBitmap');
 
     const sendChunk = (index: number, retries: number = MAX_RETRIES): void => {
+      if (streamId !== this.bitmapStreamId) return;
       if (index >= totalChunks) {
-        this.sending = false;
         if (ENABLE_LOGS) {
           console.timeEnd('sendBitmap');
           console.timeEnd('pipeline');
@@ -393,8 +408,10 @@ export class MapHandler {
           IMAGE_CHUNK_INDEX: index,
           IMAGE_CHUNKS_TOTAL: totalChunks,
           IMAGE_CHUNK_DATA: bytes,
+          IMAGE_STREAM_ID: streamId,
         },
         () => {
+          if (streamId !== this.bitmapStreamId) return;
           sendChunk(index + 1);
           if (ENABLE_LOGS) console.log('Chunk ' + index + ' acked');
         },
@@ -406,10 +423,12 @@ export class MapHandler {
               console.log(
                 'Retrying chunk ' + index + ' in ' + delay + 'ms (' + retries + ' retries left)',
               );
-            setTimeout(() => sendChunk(index, retries - 1), delay);
+            setTimeout(() => {
+              if (streamId !== this.bitmapStreamId) return;
+              sendChunk(index, retries - 1);
+            }, delay);
           } else {
             console.error('Giving up on chunk ' + index + ' after ' + MAX_RETRIES + ' retries');
-            this.sending = false;
           }
         },
       );
@@ -423,7 +442,10 @@ export class MapHandler {
     const units = loadUnits();
 
     if (!output.route) {
-      if (loadShowDestinationHint()) {
+      if (output.routeError) {
+        dict.NAV_INFO_LINE1 = 'Routing failed';
+        dict.NAV_INFO_LINE2 = 'Check connection';
+      } else if (loadShowDestinationHint()) {
         dict.NAV_INFO_LINE1 = 'Select Destination';
         dict.NAV_INFO_LINE2 = 'Add Destination in Pebble-App';
       } else {

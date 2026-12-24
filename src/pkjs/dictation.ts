@@ -54,6 +54,7 @@ export async function dictateSearch(query: string, mapHandler: MapHandler): Prom
       pos.lng +
       '&limit=6';
     const res = await fetch(url);
+    if (!res.ok) throw new Error('Photon request failed: ' + res.status);
     const data = await res.json();
 
     if (!data.features || data.features.length === 0) {
