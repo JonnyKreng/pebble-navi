@@ -253,9 +253,13 @@ export class MapHandler {
   public updatePosition(pos: GeolocationPosition): void {
     if (ENABLE_LOGS) console.info('updatePosition');
 
+    const state = this.mapState.value;
+    const currentPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+
     this.mapState.next({
-      ...this.mapState.value,
-      currentPos: { lat: pos.coords.latitude, lng: pos.coords.longitude },
+      ...state,
+      currentPos,
+      origin: state.origin ?? (state.dest ? currentPos : undefined),
       bearing: pos.coords.heading ?? undefined,
     });
   }
