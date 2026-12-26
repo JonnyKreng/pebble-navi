@@ -147,7 +147,7 @@ export async function renderForState(
 
   const pixels = isBw
     ? quantizeToPebble2Bit(rgba, s.width, s.height, s.brightness).pixels
-    : quantizeToPebble(rgba, s.width, s.height).pixels;
+    : quantizeToPebble(rgba, s.width, s.height, s.brightness).pixels;
 
   return {
     pixels,

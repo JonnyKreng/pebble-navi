@@ -429,13 +429,13 @@
           and real hardware behave differently.
         </div>
       </label>
-      <div class="section-title">For Black and White models: Brightness (0-100)</div>
+      <div class="section-title">Brightness (0 == original; 1-100)</div>
       <div style="display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 8px; background: #2a2a2a; border-radius: 6px; box-sizing: border-box;">
         <input
           type="range"
           id="brightness"
           min="0"
-          max="100"
+          max="100" 
           value="__BRIGHTNESS_VALUE__"
           oninput="document.getElementById('brightness-val').innerText = this.value"
         />
