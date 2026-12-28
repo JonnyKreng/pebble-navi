@@ -25,6 +25,8 @@ export interface MapState {
   height: number;
   rotationMode: boolean;
   brightness?: number;
+  panX?: number;
+  panY?: number;
 }
 
 export interface RenderOutput {
@@ -45,6 +47,16 @@ export async function renderForState(
   userVerticalOffset: number = USER_Y_OFFSET,
 ): Promise<RenderOutput> {
   let center = s.currentPos || s.origin;
+  if (center && (s.panX || s.panY)) {
+    const wp = worldPixel(center.lat, center.lng, s.zoom);
+    const scale = TILE_SIZE * Math.pow(2, s.zoom);
+    const wx = wp.wx - (s.panX || 0);
+    const wy = wp.wy - (s.panY || 0);
+    const lng = (wx / scale) * 360 - 180;
+    const n = Math.PI - (2 * Math.PI * wy) / scale;
+    const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    center = { lat, lng };
+  }
 
   let routeError = false;
   let route: RouteResult | undefined = existingRoute;

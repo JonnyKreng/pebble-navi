@@ -39,6 +39,14 @@ fromEvent(Pebble, 'appmessage')
             mapHandler.zoom(payload.ZOOM_DIR);
           }
 
+          if (payload.PAN_X !== undefined || payload.PAN_Y !== undefined) {
+            mapHandler.pan(payload.PAN_X || 0, payload.PAN_Y || 0);
+          }
+
+          if (payload.RECENTER_MAP !== undefined) {
+            mapHandler.recenter();
+          }
+
           if (payload.SELECTED_DEST_INDEX !== undefined) {
             const destination = loadDestinations()[payload.SELECTED_DEST_INDEX];
             if (destination) {

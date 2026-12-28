@@ -46,6 +46,8 @@ var MapHandler = /** @class */ (function () {
         this.isEmulator = false;
         this.mapState = new rxjs_1.BehaviorSubject({});
         this.userVerticalOffset = undefined;
+        this.panOffsetX = 0;
+        this.panOffsetY = 0;
         this.lastVibrateStepKey = '';
         this.lastVibratedStepLocation = null;
         var info = Pebble.getActiveWatchInfo();
@@ -94,6 +96,8 @@ var MapHandler = /** @class */ (function () {
                 var isManualAction = state.zoom !== _this.lastRenderedState.zoom ||
                     state.mode !== _this.lastRenderedState.mode ||
                     state.rotationMode !== _this.lastRenderedState.rotationMode ||
+                    state.panX !== _this.lastRenderedState.panX ||
+                    state.panY !== _this.lastRenderedState.panY ||
                     JSON.stringify(state.dest) !== JSON.stringify(_this.lastRenderedState.dest) ||
                     JSON.stringify(state.origin) !== JSON.stringify(_this.lastRenderedState.origin);
                 if (!isManualAction) {
@@ -169,6 +173,16 @@ var MapHandler = /** @class */ (function () {
         if (test_data_1.ENABLE_LOGS)
             console.log('Chunk size set to', size);
     };
+    MapHandler.prototype.pan = function (dx, dy) {
+        this.panOffsetX += dx;
+        this.panOffsetY += dy;
+        this.mapState.next(__assign(__assign({}, this.mapState.value), { panX: this.panOffsetX, panY: this.panOffsetY }));
+    };
+    MapHandler.prototype.recenter = function () {
+        this.panOffsetX = 0;
+        this.panOffsetY = 0;
+        this.mapState.next(__assign(__assign({}, this.mapState.value), { panX: 0, panY: 0 }));
+    };
     MapHandler.prototype.onSettingsChanged = function () {
         this.lastRenderTime = 0;
         this.lastRenderedState = null;
@@ -233,12 +247,19 @@ var MapHandler = /** @class */ (function () {
         (0, helper_1.saveSettings)({ zoom: s.zoom, mode: s.mode, rotationMode: enabled });
     };
     MapHandler.prototype.zoom = function (zoom) {
+        var _a;
         if (test_data_1.ENABLE_LOGS)
             console.info('zoom', zoom);
         var state = this.mapState.value;
+        var oldZoom = (_a = state.zoom) !== null && _a !== void 0 ? _a : DEFAULT_ZOOM;
         var newZoom = state.zoom ? state.zoom + zoom : DEFAULT_ZOOM;
         newZoom = Math.max(1, Math.min(18, newZoom));
-        this.mapState.next(__assign(__assign({}, state), { zoom: newZoom }));
+        if (newZoom !== oldZoom && (this.panOffsetX !== 0 || this.panOffsetY !== 0)) {
+            var factor = Math.pow(2, newZoom - oldZoom);
+            this.panOffsetX = Math.round(this.panOffsetX * factor);
+            this.panOffsetY = Math.round(this.panOffsetY * factor);
+        }
+        this.mapState.next(__assign(__assign({}, state), { zoom: newZoom, panX: this.panOffsetX, panY: this.panOffsetY }));
         (0, helper_1.saveSettings)({ zoom: newZoom, mode: state.mode, rotationMode: this.rotationMode });
     };
     MapHandler.prototype.canRecalc = function () {

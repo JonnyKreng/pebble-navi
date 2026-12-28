@@ -1,5 +1,6 @@
 #include <pebble.h>
 #include "navigation.h"
+#include "menu.h"
 
 //#define DEBUG_PNG
 
@@ -41,6 +42,45 @@ static int s_bitmap_height = SCREEN_H;
 static int s_bitmap_data_size = SCREEN_W * SCREEN_H;
 static uint16_t s_palette_rgb565[64];
 static int s_palette_received = 1;
+static int16_t s_pan_x = 0;
+static int16_t s_pan_y = 0;
+static int16_t s_touch_last_x = 0;
+static int16_t s_touch_last_y = 0;
+static bool s_touch_active = false;
+
+void main_send_pan(int32_t dx, int32_t dy);
+
+static void touch_handler(const TouchEvent* event, void* context)
+{
+    if (!event || event->non_navigational || !s_map_layer) return;
+
+    switch (event->type)
+    {
+        case TouchEvent_Touchdown:
+            s_touch_active = true;
+            s_touch_last_x = event->x;
+            s_touch_last_y = event->y;
+            break;
+        case TouchEvent_PositionUpdate:
+            if (s_touch_active)
+            {
+                s_pan_x += event->x - s_touch_last_x;
+                s_pan_y += event->y - s_touch_last_y;
+                s_touch_last_x = event->x;
+                s_touch_last_y = event->y;
+                layer_mark_dirty(s_map_layer);
+            }
+            break;
+        case TouchEvent_Liftoff:
+            if (s_touch_active && (s_pan_x != 0 || s_pan_y != 0))
+            {
+                menu_set_has_pan_offset(true);
+                main_send_pan(s_pan_x, s_pan_y);
+            }
+            s_touch_active = false;
+            break;
+    }
+}
 
 static void apply_palette(GBitmap* bmp)
 {
@@ -94,12 +134,13 @@ int main_get_text_layers_height(void);
 
 static void map_update_proc(Layer* layer, GContext* ctx)
 {
+    GRect bounds = layer_get_bounds(layer);
     if (s_bitmap)
     {
-        graphics_draw_bitmap_in_rect(ctx, s_bitmap, layer_get_bounds(layer));
+        GRect bmp_rect = GRect(bounds.origin.x + s_pan_x, bounds.origin.y + s_pan_y, bounds.size.w, bounds.size.h);
+        graphics_draw_bitmap_in_rect(ctx, s_bitmap, bmp_rect);
     }
 
-    GRect bounds = layer_get_bounds(layer);
     int icon_size = 22;
 
 #ifdef PBL_PLATFORM_CHALK
@@ -390,11 +431,15 @@ Layer* navigation_create_map_layer(GRect bounds)
 
     s_map_layer = layer_create(bounds);
     layer_set_update_proc(s_map_layer, map_update_proc);
+    s_pan_x = 0;
+    s_pan_y = 0;
+    touch_service_subscribe(touch_handler, NULL);
     return s_map_layer;
 }
 
 void navigation_destroy_map_layer(void)
 {
+    touch_service_unsubscribe();
     if (s_bitmap)
     {
         gbitmap_destroy(s_bitmap);
@@ -461,6 +506,8 @@ bool navigation_handle_message(DictionaryIterator* iter)
 
     if ((int)idx->value->uint32 == (int)total->value->uint32 - 1)
     {
+        s_pan_x = 0;
+        s_pan_y = 0;
         apply_palette(s_bitmap);
         layer_mark_dirty(s_map_layer);
     }
