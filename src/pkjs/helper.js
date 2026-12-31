@@ -72,9 +72,7 @@ function loadBrightness() {
             return parsed;
         }
     }
-    var platform = Pebble.getActiveWatchInfo().platform;
-    var isBw = platform === 'aplite' || platform === 'diorite' || platform === 'flint';
-    return isBw ? 40 : 50;
+    return 40;
 }
 function saveBrightness(brightness) {
     localStorage.setItem(BRIGHTNESS_KEY, String(brightness));

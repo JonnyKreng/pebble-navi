@@ -17,11 +17,7 @@ static RouteMode s_route_mode;
 static char s_route_label[20];
 static bool s_rotation_mode;
 static char s_rotation_label[20];
-#ifdef PBL_BW
 static int s_brightness = 40;
-#else
-static int s_brightness = 50;
-#endif
 static char s_brightness_label[20];
 
 static int s_selected_index;

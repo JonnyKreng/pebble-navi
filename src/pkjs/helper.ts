@@ -57,9 +57,7 @@ export function loadBrightness(): number {
       return parsed;
     }
   }
-  const platform = Pebble.getActiveWatchInfo().platform;
-  const isBw = platform === 'aplite' || platform === 'diorite' || platform === 'flint';
-  return isBw ? 40 : 50;
+  return 40;
 }
 
 export function saveBrightness(brightness: number): void {
