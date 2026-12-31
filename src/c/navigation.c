@@ -47,12 +47,19 @@ static int16_t s_pan_y = 0;
 static int16_t s_touch_last_x = 0;
 static int16_t s_touch_last_y = 0;
 static bool s_touch_active = false;
+static bool s_touch_enabled = true;
+
+void navigation_set_touch_enabled(bool enabled)
+{
+    s_touch_enabled = enabled;
+    if (!enabled) s_touch_active = false;
+}
 
 void main_send_pan(int32_t dx, int32_t dy);
 
 static void touch_handler(const TouchEvent* event, void* context)
 {
-    if (!event || event->non_navigational || !s_map_layer) return;
+    if (!s_touch_enabled || !event || event->non_navigational || !s_map_layer) return;
 
     switch (event->type)
     {

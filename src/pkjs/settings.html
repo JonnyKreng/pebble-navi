@@ -429,7 +429,7 @@
           and real hardware behave differently.
         </div>
       </label>
-      <div class="section-title">Brightness (0 == original; 1-100)</div>
+      <div class="section-title">Brightness (0 keeps picture unchanged)</div>
       <div style="display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 8px; background: #2a2a2a; border-radius: 6px; box-sizing: border-box;">
         <input
           type="range"
@@ -466,6 +466,21 @@
         "
       >
         <input type="checkbox" id="vibration-disabled" __VIBRATION_DISABLED_CHECKED__ /> Disable turn vibration (disabled for car mode)
+      </label>
+      <div class="section-title">Touch Scrolling</div>
+      <label
+        style="
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 8px;
+          background: #2a2a2a;
+          border-radius: 6px;
+          cursor: pointer;
+          margin: 8px 0;
+        "
+      >
+        <input type="checkbox" id="touch-enabled" __TOUCH_ENABLED_CHECKED__ /> Enable touch map scrolling
       </label>
       <div class="section-title">Show dictation</div>
       <label
@@ -666,7 +681,8 @@
               show_dictation: sd,
               vibration_disabled: vd,
               minimum_update_time: isNaN(mut) ? 0 : mut,
-              nav_info_line2_size: nls ? nls.value : "small"
+              nav_info_line2_size: nls ? nls.value : "small",
+              touch_enabled: document.getElementById("touch-enabled").checked
           };
           document.location = "pebblejs://close#" + encodeURIComponent(JSON.stringify(payload))
       }

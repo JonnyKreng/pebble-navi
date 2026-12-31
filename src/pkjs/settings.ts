@@ -9,6 +9,8 @@ import {
   loadSettings,
   loadBrightness,
   saveBrightness,
+  loadTouchEnabled,
+  saveTouchEnabled,
   loadShowDestinationHint,
   saveShowDestinationHint,
   loadShowDictation,
@@ -27,6 +29,7 @@ export function buildSettings(userLat?: number, userLng?: number): string {
   const units = loadUnits();
   const experimental = loadExperimentalEnabled();
   const brightness = loadBrightness();
+  const touchEnabled = loadTouchEnabled();
   const showDestHint = loadShowDestinationHint();
   const showDictation = loadShowDictation();
   const vibrationDisabled = loadVibrationDisabled();
@@ -39,6 +42,7 @@ export function buildSettings(userLat?: number, userLng?: number): string {
   html = html.replace('__UNITS_IMPERIAL_CHECKED__', units === 'imperial' ? ' checked' : '');
   html = html.replace('__EXPERIMENTAL_CHECKED__', experimental ? ' checked' : '');
   html = html.replace(/__BRIGHTNESS_VALUE__/g, String(brightness));
+  html = html.replace('__TOUCH_ENABLED_CHECKED__', touchEnabled ? ' checked' : '');
   html = html.replace('__SHOW_DEST_HINT_CHECKED__', showDestHint ? ' checked' : '');
   html = html.replace('__SHOW_DICTATION_CHECKED__', showDictation ? ' checked' : '');
   html = html.replace('__VIBRATION_DISABLED_CHECKED__', vibrationDisabled ? ' checked' : '');
@@ -67,6 +71,9 @@ export function saveSettings(response: string): Destination[] {
     }
     if (data.brightness !== undefined) {
       saveBrightness(data.brightness);
+    }
+    if (data.touch_enabled !== undefined) {
+      saveTouchEnabled(data.touch_enabled);
     }
     if (data.show_destination_hint !== undefined) {
       saveShowDestinationHint(data.show_destination_hint);

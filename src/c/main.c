@@ -111,6 +111,18 @@ static void inbox_received(DictionaryIterator* iter, void* ctx)
         menu_set_rotation_mode(rotation_mode_t->value->int32 != 0);
     }
 
+    Tuple* brightness_t = dict_find(iter, MESSAGE_KEY_BRIGHTNESS);
+    if (brightness_t)
+    {
+        menu_set_brightness((int)brightness_t->value->int32);
+    }
+
+    Tuple* touch_enabled_t = dict_find(iter, MESSAGE_KEY_TOUCH_ENABLED);
+    if (touch_enabled_t)
+    {
+        navigation_set_touch_enabled(touch_enabled_t->value->int32 != 0);
+    }
+
     Tuple* nav_line2_size = dict_find(iter, MESSAGE_KEY_NAV_INFO_LINE2_SIZE);
     if (nav_line2_size)
     {

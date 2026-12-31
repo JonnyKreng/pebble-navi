@@ -10,6 +10,7 @@ typedef enum {
     MODE_DICTATE_LIST,
     MODE_DICTATE_WAITING,
     MODE_STATUS,
+    MODE_BRIGHTNESS,
 } MenuMode;
 
 typedef enum {
@@ -28,6 +29,7 @@ void menu_set_has_route(bool has_route);
 void menu_set_has_pan_offset(bool has_offset);
 void menu_set_route_mode(RouteMode mode);
 void menu_set_rotation_mode(bool enabled);
+void menu_set_brightness(int brightness);
 void menu_set_show_dictation(bool show);
 void menu_hide(void);
 bool menu_handle_up(void);

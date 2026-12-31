@@ -41,7 +41,9 @@
       "NAV_INFO_LINE2_SIZE",
       "PAN_X",
       "PAN_Y",
-      "RECENTER_MAP"
+      "RECENTER_MAP",
+      "BRIGHTNESS",
+      "TOUCH_ENABLED"
     ],
     "projectType": "native",
     "resources": {

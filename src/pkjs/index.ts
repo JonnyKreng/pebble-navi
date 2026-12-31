@@ -1,6 +1,6 @@
 import './server/polyfills';
 import { buildSettings, saveSettings } from './settings';
-import { loadDestinations, loadShowDictation, loadNavInfoLine2Size, navInfoLine2SizeToInt, saveDestinations } from './helper';
+import { loadDestinations, loadShowDictation, loadNavInfoLine2Size, navInfoLine2SizeToInt, saveDestinations, loadBrightness, saveBrightness, loadTouchEnabled } from './helper';
 import { fromEvent, map, Subject, takeUntil, tap } from 'rxjs';
 import { sendDestinationsToWatch } from './destionations';
 import { dictateSearch, dictationResults } from './dictation';
@@ -45,6 +45,11 @@ fromEvent(Pebble, 'appmessage')
 
           if (payload.RECENTER_MAP !== undefined) {
             mapHandler.recenter();
+          }
+
+          if (payload.BRIGHTNESS !== undefined) {
+            saveBrightness(payload.BRIGHTNESS);
+            mapHandler.onSettingsChanged();
           }
 
           if (payload.SELECTED_DEST_INDEX !== undefined) {
@@ -139,6 +144,8 @@ fromEvent(Pebble, 'webviewclosed').subscribe((e) => {
         {
           SHOW_DICTATION: loadShowDictation() ? 1 : 0,
           NAV_INFO_LINE2_SIZE: navInfoLine2SizeToInt(loadNavInfoLine2Size()),
+          TOUCH_ENABLED: loadTouchEnabled() ? 1 : 0,
+          BRIGHTNESS: loadBrightness(),
         },
         () => {},
         (err) => console.error('SHOW_DICTATION send failed: ' + err.error),
@@ -174,6 +181,8 @@ fromEvent(Pebble, 'ready')
           ROTATION_MODE: mapHandler.getRotationMode() ? 1 : 0,
           SHOW_DICTATION: loadShowDictation() ? 1 : 0,
           NAV_INFO_LINE2_SIZE: navInfoLine2SizeToInt(loadNavInfoLine2Size()),
+          TOUCH_ENABLED: loadTouchEnabled() ? 1 : 0,
+          BRIGHTNESS: loadBrightness(),
         },
         () => {},
         (err) => console.error('Initial state send failed: ' + err.error),
