@@ -10,12 +10,15 @@ static MenuMode s_mode = MODE_MAP;
 static Layer* s_menu_layer;
 static MenuSendCallback s_send_cb;
 static bool s_has_route;
+static bool s_has_pan_offset;
 static bool s_backlight_on;
 static char s_backlight_label[20];
 static RouteMode s_route_mode;
 static char s_route_label[20];
 static bool s_rotation_mode;
 static char s_rotation_label[20];
+static int s_brightness = 40;
+static char s_brightness_label[20];
 
 static int s_selected_index;
 static char s_menu_status[32];
@@ -50,6 +53,12 @@ static void update_rotation_label(void)
              "Rotate Map: %s", s_rotation_mode ? "On" : "Off");
 }
 
+static void update_brightness_label(void)
+{
+    snprintf(s_brightness_label, sizeof(s_brightness_label),
+             "Brightness: %d", s_brightness);
+}
+
 static void draw_about(GContext* ctx, GRect bounds)
 {
     graphics_context_set_fill_color(ctx, GColorBlack);
@@ -80,9 +89,44 @@ static void draw_about(GContext* ctx, GRect bounds)
     }
 }
 
+static int get_main_menu_count(void)
+{
+    int count = 7;
+    if (s_has_route) count++;
+    if (s_has_pan_offset) count++;
+    return count;
+}
+
+static int main_menu_index_to_slot(int index)
+{
+    int visible = 0;
+    for (int slot = 0; slot < 9; slot++)
+    {
+        if (slot == 1 && !s_has_route) continue;
+        if (slot == 2 && !s_has_pan_offset) continue;
+        if (visible == index) return slot;
+        visible++;
+    }
+    return 8;
+}
+
 static void menu_layer_update_proc(Layer* layer, GContext* ctx)
 {
     GRect bounds = layer_get_bounds(layer);
+
+    if (s_mode == MODE_BRIGHTNESS)
+    {
+        update_brightness_label();
+        GRect banner = GRect(0, 0, bounds.size.w, 26);
+        graphics_context_set_fill_color(ctx, GColorBlack);
+        graphics_fill_rect(ctx, banner, 0, GCornerNone);
+        graphics_context_set_text_color(ctx, GColorWhite);
+        graphics_draw_text(ctx, s_brightness_label,
+                           fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD),
+                           banner, GTextOverflowModeTrailingEllipsis,
+                           GTextAlignmentCenter, NULL);
+        return;
+    }
 
     graphics_context_set_fill_color(ctx, GColorBlack);
     graphics_fill_rect(ctx, bounds, 0, GCornerNone);
@@ -120,7 +164,7 @@ static void menu_layer_update_proc(Layer* layer, GContext* ctx)
 #if defined(PBL_ROUND)
         int center_y = bounds.size.h / 2 - ITEM_HEIGHT / 2;
 #else
-        int num_visible = s_has_route ? 7 : 6;
+        int num_visible = get_main_menu_count();
         int item_h = ITEM_HEIGHT;
         if (num_visible * item_h > bounds.size.h)
         {
@@ -130,19 +174,22 @@ static void menu_layer_update_proc(Layer* layer, GContext* ctx)
 #endif
 
         int drawn = 0;
-        for (int slot = 0; slot < 7; slot++)
+        for (int slot = 0; slot < 9; slot++)
         {
             if (slot == 1 && !s_has_route) continue;
+            if (slot == 2 && !s_has_pan_offset) continue;
 
             const char* text;
             switch (slot)
             {
                 case 0: text = "Select Destination"; break;
                 case 1: text = "Stop Routing";       break;
-                case 2: text = "Save Location";      break;
-                case 3: text = s_route_label;        break;
-                case 4: text = s_backlight_label;    break;
-                case 5: text = s_rotation_label;     break;
+                case 2: text = "Re-center";          break;
+                case 3: text = "Save Location";      break;
+                case 4: text = s_route_label;        break;
+                case 5: text = s_backlight_label;    break;
+                case 6: text = s_rotation_label;     break;
+                case 7: text = "Brightness";         break;
                 default: text = "About";             break;
             }
 
@@ -380,6 +427,15 @@ void menu_set_has_route(bool has_route)
     }
 }
 
+void menu_set_has_pan_offset(bool has_offset)
+{
+    s_has_pan_offset = has_offset;
+    if (s_mode == MODE_MAIN_MENU)
+    {
+        layer_mark_dirty(s_menu_layer);
+    }
+}
+
 void menu_set_route_mode(RouteMode mode)
 {
     s_route_mode = mode;
@@ -395,6 +451,18 @@ void menu_set_rotation_mode(bool enabled)
     s_rotation_mode = enabled;
     update_rotation_label();
     if (s_mode == MODE_MAIN_MENU)
+    {
+        layer_mark_dirty(s_menu_layer);
+    }
+}
+
+void menu_set_brightness(int brightness)
+{
+    if (brightness < 0) brightness = 0;
+    if (brightness > 100) brightness = 100;
+    s_brightness = brightness;
+    update_brightness_label();
+    if (s_mode == MODE_BRIGHTNESS || s_mode == MODE_MAIN_MENU)
     {
         layer_mark_dirty(s_menu_layer);
     }
@@ -430,6 +498,16 @@ bool menu_handle_up(void)
 {
     if (s_mode == MODE_MAP) return false;
 
+    if (s_mode == MODE_BRIGHTNESS)
+    {
+        s_brightness += 5;
+        if (s_brightness > 100) s_brightness = 100;
+        update_brightness_label();
+        if (s_send_cb) s_send_cb(MESSAGE_KEY_BRIGHTNESS, s_brightness);
+        layer_mark_dirty(s_menu_layer);
+        return true;
+    }
+
     if (s_selected_index > 0)
     {
         s_selected_index--;
@@ -443,10 +521,20 @@ bool menu_handle_down(void)
     if (s_mode == MODE_MAP) return false;
     if (s_mode == MODE_STATUS) return true;
 
+    if (s_mode == MODE_BRIGHTNESS)
+    {
+        s_brightness -= 5;
+        if (s_brightness < 0) s_brightness = 0;
+        update_brightness_label();
+        if (s_send_cb) s_send_cb(MESSAGE_KEY_BRIGHTNESS, s_brightness);
+        layer_mark_dirty(s_menu_layer);
+        return true;
+    }
+
     int max_index;
     if (s_mode == MODE_MAIN_MENU)
     {
-        max_index = s_has_route ? 6 : 5;
+        max_index = get_main_menu_count() - 1;
     }
     else if (s_mode == MODE_DEST_LIST)
     {
@@ -481,10 +569,15 @@ bool menu_handle_select(void)
         return true;
     }
 
+    if (s_mode == MODE_BRIGHTNESS)
+    {
+        menu_hide();
+        return true;
+    }
+
     if (s_mode == MODE_MAIN_MENU)
     {
-        static const int slot_noroute[6] = {0, 2, 3, 4, 5, 6};
-        int slot = s_has_route ? s_selected_index : slot_noroute[s_selected_index];
+        int slot = main_menu_index_to_slot(s_selected_index);
 
             switch (slot)
             {
@@ -498,25 +591,35 @@ bool menu_handle_select(void)
                     menu_hide();
                     break;
                 case 2:
-                    if (s_send_cb) s_send_cb(MESSAGE_KEY_SAVE_CURRENT_LOCATION, 1);
+                    if (s_send_cb) s_send_cb(MESSAGE_KEY_RECENTER_MAP, 1);
+                    s_has_pan_offset = false;
                     menu_hide();
                     break;
                 case 3:
+                    if (s_send_cb) s_send_cb(MESSAGE_KEY_SAVE_CURRENT_LOCATION, 1);
+                    menu_hide();
+                    break;
+                case 4:
                     s_route_mode = (s_route_mode + 1) % 3;
                     update_route_label();
                     if (s_send_cb) s_send_cb(MESSAGE_KEY_ROUTE_MODE, s_route_mode);
                     layer_mark_dirty(s_menu_layer);
                     break;
-                case 4:
+                case 5:
                     s_backlight_on = !s_backlight_on;
                     light_enable(s_backlight_on);
                     update_backlight_label();
                     layer_mark_dirty(s_menu_layer);
                     break;
-                case 5:
+                case 6:
                     s_rotation_mode = !s_rotation_mode;
                     update_rotation_label();
                     if (s_send_cb) s_send_cb(MESSAGE_KEY_ROTATION_MODE, s_rotation_mode ? 1 : 0);
+                    layer_mark_dirty(s_menu_layer);
+                    break;
+                case 7:
+                    s_mode = MODE_BRIGHTNESS;
+                    update_brightness_label();
                     layer_mark_dirty(s_menu_layer);
                     break;
                 default:
@@ -529,7 +632,7 @@ bool menu_handle_select(void)
     else if (s_mode == MODE_ABOUT)
     {
         s_mode = MODE_MAIN_MENU;
-        s_selected_index = s_has_route ? 6 : 5;
+        s_selected_index = get_main_menu_count() - 1;
         layer_mark_dirty(s_menu_layer);
     }
     else if (s_mode == MODE_DEST_LIST)

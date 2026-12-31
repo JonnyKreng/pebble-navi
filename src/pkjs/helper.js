@@ -8,6 +8,8 @@ exports.loadExperimentalEnabled = loadExperimentalEnabled;
 exports.saveExperimentalEnabled = saveExperimentalEnabled;
 exports.loadBrightness = loadBrightness;
 exports.saveBrightness = saveBrightness;
+exports.loadTouchEnabled = loadTouchEnabled;
+exports.saveTouchEnabled = saveTouchEnabled;
 exports.loadShowDestinationHint = loadShowDestinationHint;
 exports.saveShowDestinationHint = saveShowDestinationHint;
 exports.loadShowDictation = loadShowDictation;
@@ -35,6 +37,7 @@ var SHOW_DESTINATION_HINT_KEY = 'show_destination_hint';
 var SHOW_DICTATION_KEY = 'show_dictation';
 var MINIMUM_UPDATE_TIME_KEY = 'minimum_update_time';
 var VIBRATION_DISABLED_KEY = 'vibration_disabled';
+var TOUCH_ENABLED_KEY = 'touch_enabled';
 var NAV_INFO_LINE2_SIZE_KEY = 'nav_info_line2_size';
 function loadSettings() {
     try {
@@ -73,6 +76,13 @@ function loadBrightness() {
 }
 function saveBrightness(brightness) {
     localStorage.setItem(BRIGHTNESS_KEY, String(brightness));
+}
+function loadTouchEnabled() {
+    var saved = localStorage.getItem(TOUCH_ENABLED_KEY);
+    return saved !== 'false';
+}
+function saveTouchEnabled(enabled) {
+    localStorage.setItem(TOUCH_ENABLED_KEY, enabled ? 'true' : 'false');
 }
 function loadShowDestinationHint() {
     var saved = localStorage.getItem(SHOW_DESTINATION_HINT_KEY);

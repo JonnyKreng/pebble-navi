@@ -58,6 +58,8 @@ export class MapHandler {
   private isEmulator = false;
   private readonly mapState = new BehaviorSubject<PartialMapState>({});
   private userVerticalOffset: number | undefined = undefined;
+  private panOffsetX = 0;
+  private panOffsetY = 0;
   private lastVibrateStepKey = '';
   private lastVibratedStepLocation: string | null = null;
 
@@ -119,6 +121,8 @@ export class MapHandler {
               state.zoom !== this.lastRenderedState.zoom ||
               state.mode !== this.lastRenderedState.mode ||
               state.rotationMode !== this.lastRenderedState.rotationMode ||
+              state.panX !== this.lastRenderedState.panX ||
+              state.panY !== this.lastRenderedState.panY ||
               JSON.stringify(state.dest) !== JSON.stringify(this.lastRenderedState.dest) ||
               JSON.stringify(state.origin) !== JSON.stringify(this.lastRenderedState.origin);
 
@@ -231,6 +235,26 @@ export class MapHandler {
     if (ENABLE_LOGS) console.log('Chunk size set to', size);
   }
 
+  public pan(dx: number, dy: number): void {
+    this.panOffsetX += dx;
+    this.panOffsetY += dy;
+    this.mapState.next({
+      ...this.mapState.value,
+      panX: this.panOffsetX,
+      panY: this.panOffsetY,
+    });
+  }
+
+  public recenter(): void {
+    this.panOffsetX = 0;
+    this.panOffsetY = 0;
+    this.mapState.next({
+      ...this.mapState.value,
+      panX: 0,
+      panY: 0,
+    });
+  }
+
   public onSettingsChanged(): void {
     this.lastRenderTime = 0;
     this.lastRenderedState = null;
@@ -329,12 +353,21 @@ export class MapHandler {
 
     const state = this.mapState.value;
 
+    const oldZoom = state.zoom ?? DEFAULT_ZOOM;
     let newZoom = state.zoom ? state.zoom + zoom : DEFAULT_ZOOM;
     newZoom = Math.max(1, Math.min(18, newZoom));
+
+    if (newZoom !== oldZoom && (this.panOffsetX !== 0 || this.panOffsetY !== 0)) {
+      const factor = Math.pow(2, newZoom - oldZoom);
+      this.panOffsetX = Math.round(this.panOffsetX * factor);
+      this.panOffsetY = Math.round(this.panOffsetY * factor);
+    }
 
     this.mapState.next({
       ...state,
       zoom: newZoom,
+      panX: this.panOffsetX,
+      panY: this.panOffsetY,
     });
     saveSettings({ zoom: newZoom, mode: state.mode!, rotationMode: this.rotationMode });
   }

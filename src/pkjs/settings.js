@@ -9,6 +9,7 @@ function buildSettings(userLat, userLng) {
     var units = (0, helper_1.loadUnits)();
     var experimental = (0, helper_1.loadExperimentalEnabled)();
     var brightness = (0, helper_1.loadBrightness)();
+    var touchEnabled = (0, helper_1.loadTouchEnabled)();
     var showDestHint = (0, helper_1.loadShowDestinationHint)();
     var showDictation = (0, helper_1.loadShowDictation)();
     var vibrationDisabled = (0, helper_1.loadVibrationDisabled)();
@@ -20,6 +21,7 @@ function buildSettings(userLat, userLng) {
     html = html.replace('__UNITS_IMPERIAL_CHECKED__', units === 'imperial' ? ' checked' : '');
     html = html.replace('__EXPERIMENTAL_CHECKED__', experimental ? ' checked' : '');
     html = html.replace(/__BRIGHTNESS_VALUE__/g, String(brightness));
+    html = html.replace('__TOUCH_ENABLED_CHECKED__', touchEnabled ? ' checked' : '');
     html = html.replace('__SHOW_DEST_HINT_CHECKED__', showDestHint ? ' checked' : '');
     html = html.replace('__SHOW_DICTATION_CHECKED__', showDictation ? ' checked' : '');
     html = html.replace('__VIBRATION_DISABLED_CHECKED__', vibrationDisabled ? ' checked' : '');
@@ -47,6 +49,9 @@ function saveSettings(response) {
         }
         if (data.brightness !== undefined) {
             (0, helper_1.saveBrightness)(data.brightness);
+        }
+        if (data.touch_enabled !== undefined) {
+            (0, helper_1.saveTouchEnabled)(data.touch_enabled);
         }
         if (data.show_destination_hint !== undefined) {
             (0, helper_1.saveShowDestinationHint)(data.show_destination_hint);

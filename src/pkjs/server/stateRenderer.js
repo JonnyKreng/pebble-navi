@@ -57,7 +57,7 @@ var lastBearing;
 exports.USER_Y_OFFSET = 0.85;
 function renderForState(s_1, existingRoute_1) {
     return __awaiter(this, arguments, void 0, function (s, existingRoute, isBw, userVerticalOffset) {
-        var center, routeError, route, nextStep, ns, mapRotation, outUserOffsetY, renderW, renderH, cosA, sinA, maxDY, centerPx, vl, vt, tx0, ty0, tx1, ty1, tilePromises, _loop_1, tx, tileResults, tiles, renderRoute, prog, ahead, rgba, pixels;
+        var center, wp, scale, wx, wy, lng, n, lat, routeError, route, nextStep, ns, mapRotation, outUserOffsetY, renderW, renderH, cosA, sinA, maxDY, centerPx, vl, vt, tx0, ty0, tx1, ty1, tilePromises, _loop_1, tx, tileResults, tiles, renderRoute, prog, ahead, rgba, pixels;
         var _a;
         if (isBw === void 0) { isBw = false; }
         if (userVerticalOffset === void 0) { userVerticalOffset = exports.USER_Y_OFFSET; }
@@ -65,6 +65,16 @@ function renderForState(s_1, existingRoute_1) {
             switch (_b.label) {
                 case 0:
                     center = s.currentPos || s.origin;
+                    if (center && (s.panX || s.panY)) {
+                        wp = (0, osm_js_1.worldPixel)(center.lat, center.lng, s.zoom);
+                        scale = osm_js_1.TILE_SIZE * Math.pow(2, s.zoom);
+                        wx = wp.wx - (s.panX || 0);
+                        wy = wp.wy - (s.panY || 0);
+                        lng = (wx / scale) * 360 - 180;
+                        n = Math.PI - (2 * Math.PI * wy) / scale;
+                        lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+                        center = { lat: lat, lng: lng };
+                    }
                     routeError = false;
                     route = existingRoute;
                     if (!(!route && s.dest && s.origin)) return [3 /*break*/, 2];
@@ -157,7 +167,7 @@ function renderForState(s_1, existingRoute_1) {
                     });
                     pixels = isBw
                         ? (0, pebble_palette_js_1.quantizeToPebble2Bit)(rgba, s.width, s.height, s.brightness).pixels
-                        : (0, pebble_palette_js_1.quantizeToPebble)(rgba, s.width, s.height).pixels;
+                        : (0, pebble_palette_js_1.quantizeToPebble)(rgba, s.width, s.height, s.brightness).pixels;
                     return [2 /*return*/, {
                             pixels: pixels,
                             route: route,

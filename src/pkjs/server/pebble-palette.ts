@@ -23,15 +23,37 @@ export function quantizeToPebble(
   rgba: Uint8Array,
   width: number,
   height: number,
+  brightness: number = 0,
 ): {
   pixels: Uint8Array;
   palette: Uint16Array;
 } {
   const pixels = new Uint8Array(width * height);
+  const whiteCutoff = 0.85;
+  const blackCutoff = (100 - brightness) / 100;
+
   for (let i = 0; i < width * height; i++) {
-    const r = rgba[i * 4];
-    const g = rgba[i * 4 + 1];
-    const b = rgba[i * 4 + 2];
+    let r = rgba[i * 4];
+    let g = rgba[i * 4 + 1];
+    let b = rgba[i * 4 + 2];
+
+    if (brightness > 0) {
+      const rawL = (r + g + b) / 3 / 255;
+      let processedL: number;
+      if (rawL <= blackCutoff) {
+        processedL = 0.0;
+      } else if (rawL >= whiteCutoff) {
+        processedL = 1.0;
+      } else {
+        const normalized = (rawL - blackCutoff) / (whiteCutoff - blackCutoff);
+        processedL = Math.pow(normalized, 1.5);
+      }
+      const delta = (processedL - rawL) * 255;
+      r = Math.min(255, Math.max(0, Math.round(r + delta)));
+      g = Math.min(255, Math.max(0, Math.round(g + delta)));
+      b = Math.min(255, Math.max(0, Math.round(b + delta)));
+    }
+
     pixels[i] = nearestColor(r, g, b);
   }
   return { pixels, palette: pebblePalette };

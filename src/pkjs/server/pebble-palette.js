@@ -21,12 +21,33 @@ function nearestColor(r, g, b) {
     var b2 = Math.round(b / 85);
     return (r2 << 4) | (g2 << 2) | b2;
 }
-function quantizeToPebble(rgba, width, height) {
+function quantizeToPebble(rgba, width, height, brightness) {
+    if (brightness === void 0) { brightness = 0; }
     var pixels = new Uint8Array(width * height);
+    var whiteCutoff = 0.85;
+    var blackCutoff = (100 - brightness) / 100;
     for (var i = 0; i < width * height; i++) {
         var r = rgba[i * 4];
         var g = rgba[i * 4 + 1];
         var b = rgba[i * 4 + 2];
+        if (brightness > 0) {
+            var rawL = (r + g + b) / 3 / 255;
+            var processedL = void 0;
+            if (rawL <= blackCutoff) {
+                processedL = 0.0;
+            }
+            else if (rawL >= whiteCutoff) {
+                processedL = 1.0;
+            }
+            else {
+                var normalized = (rawL - blackCutoff) / (whiteCutoff - blackCutoff);
+                processedL = Math.pow(normalized, 1.5);
+            }
+            var delta = (processedL - rawL) * 255;
+            r = Math.min(255, Math.max(0, Math.round(r + delta)));
+            g = Math.min(255, Math.max(0, Math.round(g + delta)));
+            b = Math.min(255, Math.max(0, Math.round(b + delta)));
+        }
         pixels[i] = nearestColor(r, g, b);
     }
     return { pixels: pixels, palette: exports.pebblePalette };

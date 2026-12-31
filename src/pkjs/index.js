@@ -28,6 +28,16 @@ var mapHandler;
                 if (payload.ZOOM_DIR !== undefined) {
                     mapHandler.zoom(payload.ZOOM_DIR);
                 }
+                if (payload.PAN_X !== undefined || payload.PAN_Y !== undefined) {
+                    mapHandler.pan(payload.PAN_X || 0, payload.PAN_Y || 0);
+                }
+                if (payload.RECENTER_MAP !== undefined) {
+                    mapHandler.recenter();
+                }
+                if (payload.BRIGHTNESS !== undefined) {
+                    (0, helper_1.saveBrightness)(payload.BRIGHTNESS);
+                    mapHandler.onSettingsChanged();
+                }
                 if (payload.SELECTED_DEST_INDEX !== undefined) {
                     var destination = (0, helper_1.loadDestinations)()[payload.SELECTED_DEST_INDEX];
                     if (destination) {
@@ -109,6 +119,8 @@ var mapHandler;
             Pebble.sendAppMessage({
                 SHOW_DICTATION: (0, helper_1.loadShowDictation)() ? 1 : 0,
                 NAV_INFO_LINE2_SIZE: (0, helper_1.navInfoLine2SizeToInt)((0, helper_1.loadNavInfoLine2Size)()),
+                TOUCH_ENABLED: (0, helper_1.loadTouchEnabled)() ? 1 : 0,
+                BRIGHTNESS: (0, helper_1.loadBrightness)(),
             }, function () { }, function (err) { return console.error('SHOW_DICTATION send failed: ' + err.error); });
         }
     }
@@ -135,6 +147,8 @@ var mapHandler;
             ROTATION_MODE: mapHandler.getRotationMode() ? 1 : 0,
             SHOW_DICTATION: (0, helper_1.loadShowDictation)() ? 1 : 0,
             NAV_INFO_LINE2_SIZE: (0, helper_1.navInfoLine2SizeToInt)((0, helper_1.loadNavInfoLine2Size)()),
+            TOUCH_ENABLED: (0, helper_1.loadTouchEnabled)() ? 1 : 0,
+            BRIGHTNESS: (0, helper_1.loadBrightness)(),
         }, function () { }, function (err) { return console.error('Initial state send failed: ' + err.error); });
         location.pipe((0, rxjs_1.takeUntil)(destroyApp)).subscribe({
             next: function (pos) {

@@ -10,6 +10,7 @@ const SHOW_DESTINATION_HINT_KEY = 'show_destination_hint';
 const SHOW_DICTATION_KEY = 'show_dictation';
 const MINIMUM_UPDATE_TIME_KEY = 'minimum_update_time';
 const VIBRATION_DISABLED_KEY = 'vibration_disabled';
+const TOUCH_ENABLED_KEY = 'touch_enabled';
 const NAV_INFO_LINE2_SIZE_KEY = 'nav_info_line2_size';
 
 export interface NavSettings {
@@ -61,6 +62,15 @@ export function loadBrightness(): number {
 
 export function saveBrightness(brightness: number): void {
   localStorage.setItem(BRIGHTNESS_KEY, String(brightness));
+}
+
+export function loadTouchEnabled(): boolean {
+  const saved = localStorage.getItem(TOUCH_ENABLED_KEY);
+  return saved !== 'false';
+}
+
+export function saveTouchEnabled(enabled: boolean): void {
+  localStorage.setItem(TOUCH_ENABLED_KEY, enabled ? 'true' : 'false');
 }
 
 export function loadShowDestinationHint(): boolean {
